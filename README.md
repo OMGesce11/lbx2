@@ -37,20 +37,26 @@ eğitilir ve metin üretir.
 
 ```bash
 python gpt.py gradcheck                      # backprop doğrulaması
-python gpt.py train --steps 3000             # eğitim (~2 dk, derlem otomatik iner)
+python gpt.py fetchdata                      # büyük derlemi indir (1.2M kelime)
+python gpt.py train --steps 10000            # eğitim (~10 dk)
 python gpt.py sample --prompt "istanbul"     # metin üretimi
 ```
 
-Örnek üretim (3000 adım sonrası):
+Derlem: Türkçe Wikipedia'nın CirrusSearch dump'inden süzülmüş düz metin,
+~9 milyon karakter / ~1.2 milyon kelime (559 makale). `train` komutu büyük
+derlemi bulamazsa küçük derlemi indirip onunla eğitir.
+
+Örnek üretim (10.000 adım, 1.2M kelime derlem):
 
 ```
-matematik ile göretmeler, illkede oyuncunun hakem yaprakları direkt
-olmak oyuncuları genir kale düzenlerin için çizgisindeki kullanıları
-topun sahası oların oyun alan sonralarında oluşturuların ve takım olan i
+türkiye bulunmaktatı. Bu dileri 012. senest düzene baydılması addatı.
+1913 - Türkiye Karan Haille Milli dildi. 2016'da etmiştir. Encandırı,
+sanatçısı ve yapıları damından sonucusu. Melinemas Herta, İstal
+sırağından Edithleri alanlık güneş kendilerinin başar
 ```
 
-Not: Bu, ~60 bin parametrelik bir eğitim modelidir — dilbilgisini ve
-sık kelimeleri öğrenir ama anlamlı cümleler kuramaz. Gerçek LLM'ler
+Not: Bu, ~116 bin parametrelik bir eğitim modelidir — kelime biçimlerini ve
+sık kalıpları öğrenir ama anlamlı cümleler kuramaz. Gerçek LLM'ler
 milyarlarca parametre ve trilyonlarca token ile eğitilir.
 
 ## lbx2 Sohbet Botu

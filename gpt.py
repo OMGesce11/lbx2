@@ -29,15 +29,30 @@ WIKI_TITLES = [
 
 EPS = 1e-5
 
+# Buyuk derlem hedefi: ~9M karakter ≈ 1.3M kelime
+BIG_CORPUS_CHARS = 9_000_000
+
 
 # ---------------------------------------------------------------- corpus
+
+def _wiki_request(url: str) -> dict:
+    import urllib.request
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "lbx2-mini-gpt/1.0 (egitim amacli derlem indirme)"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _extract_texts(data: dict) -> dict:
+    return {page["pageid"]: page.get("extract", "")
+            for page in data.get("query", {}).get("pages", {}).values()}
+
 
 def fetch_corpus(path: Path) -> str:
     if path.exists() and path.stat().st_size > 1000:
         return path.read_text(encoding="utf-8")
     import re
     import urllib.parse
-    import urllib.request
 
     api = "https://tr.wikipedia.org/w/api.php"
     chunks = []
@@ -45,18 +60,77 @@ def fetch_corpus(path: Path) -> str:
         titles = "|".join(WIKI_TITLES[i:i + 5])
         url = (f"{api}?action=query&prop=extracts&explaintext=1&format=json"
                f"&redirects=1&titles={urllib.parse.quote(titles)}")
-        req = urllib.request.Request(url, headers={
-            "User-Agent": "lbx2-mini-gpt/1.0 (egitim amacli derlem indirme)"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        for page in data["query"]["pages"].values():
-            text = page.get("extract", "")
+        for text in _extract_texts(_wiki_request(url)).values():
             text = re.sub(r"\n{3,}", "\n\n", text).strip()
             if text:
                 chunks.append(text)
     corpus = "\n\n".join(chunks)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(corpus, encoding="utf-8")
+    return corpus
+
+
+CIRRUS_URL = ("https://dumps.wikimedia.org/other/cirrussearch/"
+              "20251229/trwiki-20251229-cirrussearch-content.json.gz")
+
+
+def fetch_big_corpus(path: Path, target_chars: int = BIG_CORPUS_CHARS,
+                     max_bytes: int = 250_000_000) -> str:
+    """CirrusSearch dump'inin ilk bolumunu akis halinde indirip duz metinleri
+    suzer. Mevcut derleme ekler; hedefe ulasinca durur."""
+    import gzip
+    import re
+    import time
+    import urllib.request
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seen_path = path.with_suffix(".seen.json")
+    seen = set()
+    if seen_path.exists():
+        seen = set(json.loads(seen_path.read_text(encoding="utf-8")))
+    corpus = path.read_text(encoding="utf-8") if path.exists() else ""
+    print(f"Mevcut derlem: {len(corpus):,} karakter, hedef {target_chars:,}")
+    if len(corpus) >= target_chars:
+        return corpus
+    need = target_chars - len(corpus)
+
+    req = urllib.request.Request(CIRRUS_URL, headers={
+        "User-Agent": "lbx2-mini-gpt/1.0 (egitim amacli derlem indirme)",
+        "Range": f"bytes=0-{max_bytes}"})
+    collected = 0
+    articles = 0
+    started = time.time()
+    with urllib.request.urlopen(req, timeout=120) as resp, \
+            open(path, "a", encoding="utf-8") as fh:
+        gz = gzip.GzipFile(fileobj=resp)
+        try:
+            for line in gz:
+                if collected >= need:
+                    break
+                try:
+                    doc = json.loads(line)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    continue
+                text = doc.get("text", "")
+                pageid = doc.get("page_id")
+                if not text or len(text) < 500 or pageid in seen:
+                    continue
+                seen.add(pageid)
+                text = re.sub(r"\n{3,}", "\n\n", text).strip()
+                if not text:
+                    continue
+                fh.write("\n\n" + text)
+                corpus += "\n\n" + text
+                collected += len(text)
+                articles += 1
+                if articles % 500 == 0:
+                    fh.flush()
+                    print(f"  {articles} makale, +{collected:,} karakter "
+                          f"({time.time() - started:.0f}s)")
+        except (EOFError, OSError):
+            pass
+    seen_path.write_text(json.dumps(sorted(seen)), encoding="utf-8")
+    print(f"Derlem hazir: {len(corpus):,} karakter, {articles} makale eklendi")
     return corpus
 
 
@@ -342,11 +416,19 @@ def sample(model: MiniGPT, stoi: dict, prompt: str, n_chars=300,
 
 
 def cmd_train(args) -> None:
+    import re
+
     rng = np.random.default_rng(args.seed)
-    corpus_path = Path(__file__).resolve().parent / "data" / "wiki_tr.txt"
-    print("Derlem hazirlaniyor...")
-    corpus = fetch_corpus(corpus_path)
-    print(f"Derlem: {len(corpus):,} karakter")
+    data_dir = Path(__file__).resolve().parent / "data"
+    big_path = data_dir / "wiki_tr_big.txt"
+    if big_path.exists() and big_path.stat().st_size > 1_000_000:
+        corpus = big_path.read_text(encoding="utf-8")
+    else:
+        print("Buyuk derlem yok, kucuk derlem kullaniliyor "
+              "(buyutmek icin: python gpt.py fetchdata)")
+        corpus = fetch_corpus(data_dir / "wiki_tr.txt")
+    print(f"Derlem: {len(corpus):,} karakter, "
+          f"{len(re.findall(r'[^\s]+', corpus)):,} kelime")
 
     chars = sorted(set(corpus))
     stoi = {c: i for i, c in enumerate(chars)}
@@ -387,6 +469,11 @@ def cmd_sample(args) -> None:
         raise SystemExit("Once egitim gerekli: python gpt.py train")
     model, stoi = load_checkpoint(ckpt)
     print(sample(model, stoi, args.prompt, args.chars, args.temperature))
+
+
+def cmd_fetchdata(args) -> None:
+    path = Path(__file__).resolve().parent / "data" / "wiki_tr_big.txt"
+    fetch_big_corpus(path, target_chars=args.target_chars)
 
 
 def cmd_gradcheck(_args) -> None:
@@ -445,9 +532,13 @@ def main() -> None:
     sa.add_argument("--chars", type=int, default=300)
     sa.add_argument("--temperature", type=float, default=0.8)
 
+    fd = sub.add_parser("fetchdata", help="buyuk derlem indir")
+    fd.add_argument("--target-chars", type=int, default=BIG_CORPUS_CHARS)
+
     sub.add_parser("gradcheck", help="backprop'u dogrula")
     args = parser.parse_args()
-    {"train": cmd_train, "sample": cmd_sample, "gradcheck": cmd_gradcheck}[args.cmd](args)
+    {"train": cmd_train, "sample": cmd_sample, "gradcheck": cmd_gradcheck,
+     "fetchdata": cmd_fetchdata}[args.cmd](args)
 
 
 if __name__ == "__main__":
