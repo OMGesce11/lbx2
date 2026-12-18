@@ -25,6 +25,39 @@ elle yazılmıştır — eğitim amacıyla, her satırın ne yaptığını göre
 | `mnist.py` | IDX formatından veri yükleme, indirme, [0,1] ölçekleme, one-hot etiketleme |
 | `train.py` | Eğitim döngüsü, doğrulama ve test raporlama |
 | `chat.py` | Aynı ağın niyet sınıflandırmasıyla çalışan sohbet botu (aşağıda) |
+| `gpt.py` | Sıfırdan mini-GPT: karakter düzeyinde Transformer (aşağıda) |
+
+## lbx2 Mini-GPT (Transformer)
+
+GPT mimarisinin tamamı elle yazılmıştır: çoklu-baş nedensel dikkat
+(multi-head self-attention), LayerNorm, ileri beslemeli bloklar, residual
+bağlantılar ve Adam optimizasyonu — hepsi saf NumPy. Model, Türkçe
+Wikipedia makalelerinden oluşan derlem üzerinde karakter düzeyinde
+eğitilir ve metin üretir.
+
+```bash
+python gpt.py gradcheck                      # backprop doğrulaması
+python gpt.py fetchdata                      # büyük derlemi indir (1.2M kelime)
+python gpt.py train --steps 10000            # eğitim (~10 dk)
+python gpt.py sample --prompt "istanbul"     # metin üretimi
+```
+
+Derlem: Türkçe Wikipedia'nın CirrusSearch dump'inden süzülmüş düz metin,
+~9 milyon karakter / ~1.2 milyon kelime (559 makale). `train` komutu büyük
+derlemi bulamazsa küçük derlemi indirip onunla eğitir.
+
+Örnek üretim (10.000 adım, 1.2M kelime derlem):
+
+```
+türkiye bulunmaktatı. Bu dileri 012. senest düzene baydılması addatı.
+1913 - Türkiye Karan Haille Milli dildi. 2016'da etmiştir. Encandırı,
+sanatçısı ve yapıları damından sonucusu. Melinemas Herta, İstal
+sırağından Edithleri alanlık güneş kendilerinin başar
+```
+
+Not: Bu, ~116 bin parametrelik bir eğitim modelidir — kelime biçimlerini ve
+sık kalıpları öğrenir ama anlamlı cümleler kuramaz. Gerçek LLM'ler
+milyarlarca parametre ve trilyonlarca token ile eğitilir.
 
 ## lbx2 Sohbet Botu
 
