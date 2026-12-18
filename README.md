@@ -25,6 +25,33 @@ elle yazılmıştır — eğitim amacıyla, her satırın ne yaptığını göre
 | `mnist.py` | IDX formatından veri yükleme, indirme, [0,1] ölçekleme, one-hot etiketleme |
 | `train.py` | Eğitim döngüsü, doğrulama ve test raporlama |
 | `chat.py` | Aynı ağın niyet sınıflandırmasıyla çalışan sohbet botu (aşağıda) |
+| `gpt.py` | Sıfırdan mini-GPT: karakter düzeyinde Transformer (aşağıda) |
+
+## lbx2 Mini-GPT (Transformer)
+
+GPT mimarisinin tamamı elle yazılmıştır: çoklu-baş nedensel dikkat
+(multi-head self-attention), LayerNorm, ileri beslemeli bloklar, residual
+bağlantılar ve Adam optimizasyonu — hepsi saf NumPy. Model, Türkçe
+Wikipedia makalelerinden oluşan derlem üzerinde karakter düzeyinde
+eğitilir ve metin üretir.
+
+```bash
+python gpt.py gradcheck                      # backprop doğrulaması
+python gpt.py train --steps 3000             # eğitim (~2 dk, derlem otomatik iner)
+python gpt.py sample --prompt "istanbul"     # metin üretimi
+```
+
+Örnek üretim (3000 adım sonrası):
+
+```
+matematik ile göretmeler, illkede oyuncunun hakem yaprakları direkt
+olmak oyuncuları genir kale düzenlerin için çizgisindeki kullanıları
+topun sahası oların oyun alan sonralarında oluşturuların ve takım olan i
+```
+
+Not: Bu, ~60 bin parametrelik bir eğitim modelidir — dilbilgisini ve
+sık kelimeleri öğrenir ama anlamlı cümleler kuramaz. Gerçek LLM'ler
+milyarlarca parametre ve trilyonlarca token ile eğitilir.
 
 ## lbx2 Sohbet Botu
 
