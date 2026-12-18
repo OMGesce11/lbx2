@@ -24,6 +24,33 @@ elle yazılmıştır — eğitim amacıyla, her satırın ne yaptığını göre
 | `network.py` | `Dense`, `Tanh`, `softmax` ve `Network` — tüm ileri/geri yayılım matematiği |
 | `mnist.py` | IDX formatından veri yükleme, indirme, [0,1] ölçekleme, one-hot etiketleme |
 | `train.py` | Eğitim döngüsü, doğrulama ve test raporlama |
+| `chat.py` | Aynı ağın niyet sınıflandırmasıyla çalışan sohbet botu (aşağıda) |
+
+## lbx2 Sohbet Botu
+
+Aynı sıfırdan sinir ağı, bu kez **soru-cevap** için: kullanıcı cümlesi
+bag-of-words vektörüne çevrilir, ağ bunu niyetlere (selamlama, isim,
+teşekkür, espri...) sınıflandırır ve güven eşiği (0.5) altındaysa bot
+durup "bunu bilmiyorum" der. Saat/tarih ve dört işlem soruları kurallarla
+çözülür.
+
+```bash
+python chat.py          # etkileşimli sohbet
+python chat.py --demo   # örnek sorularla otomatik test
+```
+
+Örnek:
+
+```
+Sen : merhaba
+lbx2: Selam! Bir seyler sormaya hazirim.
+
+Sen : 12 carpi 7 kac eder
+lbx2: Sonuc: 12 * 7 = 84
+
+Sen : adin ne
+lbx2: Ben lbx2! Sifirdan yazilmis bir sinir agiyla calisan kucuk bir sohbet botuyum.
+```
 
 ## Çalıştırma
 
